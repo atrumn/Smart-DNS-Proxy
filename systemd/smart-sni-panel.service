@@ -1,0 +1,14 @@
+[Unit]
+Description=Smart DNS + SNI Proxy Web Admin Panel
+After=network.target dnsmasq.service nginx.service nftables.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/python3 /opt/smart-sni/app/server.py --data-dir /etc/smart-sni --log-dir /var/log/smart-sni
+Restart=always
+RestartSec=3
+User=root
+
+[Install]
+WantedBy=multi-user.target

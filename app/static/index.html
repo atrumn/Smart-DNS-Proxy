@@ -1,0 +1,1491 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Smart DNS proxy — Панель управления</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'Roboto', 'sans-serif'],
+          },
+          colors: {
+            canvas: '#F8F9FA',
+            surface: '#FFFFFF',
+            border: '#E5E7EB',
+            ink: '#111827',
+            muted: '#6B7280',
+            accent: '#1A73E8',
+            'accent-hover': '#1557B0',
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background-color: #F8F9FA;
+      color: #111827;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+    }
+    .tabular-nums { font-variant-numeric: tabular-nums; }
+    .dot-grid {
+      background-color: #F8F9FA;
+      background-image: radial-gradient(#D1D5DB 1px, transparent 1px);
+      background-size: 24px 24px;
+    }
+    .card {
+      background: #FFFFFF;
+      border: 1px solid #E5E7EB;
+      border-radius: 12px;
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03);
+    }
+    .fade-in {
+      animation: fadeIn 0.22s ease-out forwards;
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(4px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    @keyframes pulseDot {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.55; transform: scale(1.15); }
+    }
+    .pulse-dot { animation: pulseDot 2s cubic-bezier(0.4, 0, 0.6, 1) infinite; }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: #D1D5DB; border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #9CA3AF; }
+  </style>
+</head>
+<body class="min-h-screen text-ink selection:bg-blue-100 selection:text-blue-900">
+
+  <!-- ==================== TOAST NOTIFICATION ==================== -->
+  <div id="toast" class="fixed bottom-5 right-5 z-50 hidden items-center gap-2.5 bg-gray-900 text-white text-sm font-medium px-4 py-3 rounded-xl shadow-lg transition-all duration-200">
+    <svg id="toast-icon-ok" class="w-4 h-4 text-emerald-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+      <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
+    </svg>
+    <svg id="toast-icon-err" class="w-4 h-4 text-rose-400 shrink-0 hidden" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+      <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+    </svg>
+    <span id="toast-message">Настройки применены</span>
+  </div>
+
+  <!-- ==================== 1. LOGIN VIEW ==================== -->
+  <div id="login-view" class="min-h-screen dot-grid flex flex-col items-center justify-center p-4 sm:p-6">
+    <div class="w-full max-w-[400px] card p-7 sm:p-8 fade-in">
+      <div class="flex flex-col items-center text-center mb-7">
+        <div class="flex items-center gap-2.5 mb-2">
+          <div class="w-8 h-8 rounded-lg bg-gray-900 flex items-center justify-center text-white">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+            </svg>
+          </div>
+          <span class="text-xl font-bold tracking-tight text-gray-900">Smart DNS proxy</span>
+        </div>
+        <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-gray-100 text-gray-600 border border-gray-200 tracking-wide">
+          DNS + SNI PROXY
+        </span>
+
+        <div class="mt-5 inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-emerald-50 border border-emerald-200/80 text-emerald-700 text-xs font-medium">
+          <span class="w-2 h-2 rounded-full bg-emerald-500 pulse-dot"></span>
+          <span>SNI Proxy · Активен</span>
+        </div>
+      </div>
+
+      <form id="login-form" class="space-y-4">
+        <div>
+          <label for="login-user" class="block text-xs font-medium text-gray-600 mb-1.5">Логин</label>
+          <input
+            id="login-user"
+            type="text"
+            autocomplete="username"
+            required
+            class="w-full px-3.5 py-2.5 text-sm bg-white border border-gray-200 rounded-lg focus:outline-none focus:border-accent focus:ring-2 focus:ring-blue-500/15 transition-all"
+            placeholder="admin"
+          />
+        </div>
+
+        <div>
+          <label for="login-pass" class="block text-xs font-medium text-gray-600 mb-1.5">Пароль</label>
+          <div class="relative">
+            <input
+              id="login-pass"
+              type="password"
+              autocomplete="current-password"
+              required
+              class="w-full pl-3.5 pr-10 py-2.5 text-sm bg-white border border-gray-200 rounded-lg focus:outline-none focus:border-accent focus:ring-2 focus:ring-blue-500/15 transition-all"
+              placeholder="Введите пароль"
+            />
+            <button
+              type="button"
+              id="toggle-pass-btn"
+              class="absolute inset-y-0 right-0 px-3 flex items-center text-gray-400 hover:text-gray-600 transition-colors"
+              aria-label="Показать пароль"
+            >
+              <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                <path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+              </svg>
+            </button>
+          </div>
+        </div>
+
+        <div id="login-error" class="hidden px-3 py-2 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 text-xs font-medium"></div>
+
+        <button
+          type="submit"
+          class="w-full mt-2 py-2.5 px-4 bg-accent hover:bg-accent-hover text-white text-sm font-medium rounded-lg shadow-sm transition-all active:scale-[0.99] flex items-center justify-center gap-2"
+        >
+          <span>Войти</span>
+          <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M13 7l5 5m0 0l-5 5m5-5H6" />
+          </svg>
+        </button>
+      </form>
+
+      <div class="mt-7 pt-5 border-t border-gray-100 flex items-center justify-between text-[11px] text-gray-400 tabular-nums">
+        <span>Smart DNS + L4 SNI</span>
+        <span>E2E Encrypted</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 2. DASHBOARD SHELL ==================== -->
+  <div id="dashboard-view" class="hidden min-h-screen flex flex-col lg:flex-row">
+
+    <!-- Mobile Top Header -->
+    <header class="lg:hidden sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-gray-200 px-4 h-14 flex items-center justify-between">
+      <div class="flex items-center gap-2.5">
+        <button id="mobile-menu-btn" class="p-2 -ml-2 text-gray-600 hover:text-gray-900 rounded-lg hover:bg-gray-100">
+          <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16" />
+          </svg>
+        </button>
+        <span class="font-bold tracking-tight text-sm text-gray-900">Smart DNS proxy</span>
+      </div>
+      <div class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-50 border border-emerald-200/70 text-emerald-700 text-[11px] font-medium">
+        <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 pulse-dot"></span>
+        <span>Онлайн</span>
+      </div>
+    </header>
+
+    <div id="sidebar-backdrop" class="fixed inset-0 bg-gray-900/30 backdrop-blur-[1px] z-40 hidden lg:hidden"></div>
+
+    <!-- Left Sidebar -->
+    <aside id="sidebar" class="fixed lg:sticky top-0 left-0 z-50 h-screen w-64 bg-white border-r border-gray-200 flex flex-col justify-between transform -translate-x-full lg:translate-x-0 transition-transform duration-200 ease-out">
+      <div>
+        <div class="h-16 px-5 flex items-center justify-between border-b border-gray-100">
+          <div class="flex items-center gap-2.5">
+            <div class="w-7 h-7 rounded-lg bg-gray-900 flex items-center justify-center text-white">
+              <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+              </svg>
+            </div>
+            <div>
+              <div class="text-sm font-bold tracking-tight text-gray-900 leading-none">Smart DNS proxy</div>
+            </div>
+          </div>
+          <button id="close-sidebar-btn" class="lg:hidden p-1.5 text-gray-400 hover:text-gray-600 rounded-lg">
+            <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+            </svg>
+          </button>
+        </div>
+
+        <div class="px-4 pt-4 pb-2">
+          <div class="p-3 rounded-xl bg-gray-50 border border-gray-200/80">
+            <div class="flex items-center justify-between mb-1">
+              <span class="inline-flex items-center gap-1.5 text-xs font-semibold text-gray-800">
+                <span class="w-2 h-2 rounded-full bg-emerald-500 pulse-dot"></span>
+                DNS + SNI proxy
+              </span>
+              <span id="sidebar-mode-badge" class="text-[11px] font-medium text-emerald-600">Активен</span>
+            </div>
+            <div class="flex items-center justify-between text-[11px] text-gray-500 tabular-nums">
+              <span id="sidebar-ports-text">DNS :53 · SNI :443</span>
+              <span id="sidebar-wl-count">0 IP</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Navigation -->
+        <nav class="px-3 py-3 space-y-1">
+          <button data-nav="statistics" class="nav-item w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors">
+            <svg class="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.9">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M11 3.055A9.001 9.001 0 1020.945 13H11V3.055z" />
+              <path stroke-linecap="round" stroke-linejoin="round" d="M20.488 9H15V3.512A9.025 9.025 0 0120.488 9z" />
+            </svg>
+            <span>Statistics</span>
+          </button>
+
+          <button data-nav="whitelist" class="nav-item w-full flex items-center justify-between px-3 py-2.5 rounded-lg text-sm font-medium transition-colors">
+            <span class="flex items-center gap-3">
+              <svg class="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.9">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
+              </svg>
+              <span>Whitelist</span>
+            </span>
+            <span id="nav-wl-badge" class="px-1.5 py-0.5 text-[10px] font-semibold rounded-full bg-gray-100 text-gray-600 tabular-nums">0</span>
+          </button>
+
+          <button data-nav="domains" class="nav-item w-full flex items-center justify-between px-3 py-2.5 rounded-lg text-sm font-medium transition-colors">
+            <span class="flex items-center gap-3">
+              <svg class="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.9">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z" />
+              </svg>
+              <span>Domains</span>
+            </span>
+            <span id="nav-dom-badge" class="px-1.5 py-0.5 text-[10px] font-semibold rounded-full bg-gray-100 text-gray-600 tabular-nums">0</span>
+          </button>
+
+          <button data-nav="settings" class="nav-item w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors">
+            <svg class="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.9">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
+              <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+            </svg>
+            <span>Settings</span>
+          </button>
+        </nav>
+      </div>
+
+      <div class="p-4 border-t border-gray-100 space-y-3">
+        <div class="flex items-center justify-between text-[11px] text-gray-500 px-1 tabular-nums">
+          <span>Пользователь</span>
+          <span id="sidebar-username" class="font-medium text-gray-700">admin</span>
+        </div>
+        <button id="logout-btn" class="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-lg border border-gray-200 text-xs font-medium text-gray-700 hover:bg-gray-50 hover:text-gray-900 transition-colors">
+          <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
+          </svg>
+          <span>Выйти</span>
+        </button>
+      </div>
+    </aside>
+
+    <!-- Main Content Area -->
+    <main class="flex-1 min-w-0 p-4 sm:p-6 lg:p-8 max-w-6xl mx-auto w-full">
+
+      <!-- ==================== PAGE 1: STATISTICS ==================== -->
+      <section id="page-statistics" class="page-section space-y-6 fade-in">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h1 class="text-xl sm:text-2xl font-semibold tracking-tight text-gray-900">Statistics</h1>
+            <p class="text-sm text-gray-500 mt-0.5">Трафик через SNI-прокси за последние 24 часа и распределение по группам доменов</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <button id="refresh-stats-btn" class="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-medium bg-white border border-gray-200 text-gray-700 hover:bg-gray-50 transition-colors">
+              <svg class="w-3.5 h-3.5 text-gray-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+              </svg>
+              <span>Обновить</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- 4 Top KPI Cards -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+          <div class="card p-5">
+            <div class="flex items-center justify-between mb-3">
+              <span class="text-xs font-medium text-gray-500 uppercase tracking-wider">Трафик за 24ч</span>
+              <span class="w-7 h-7 rounded-lg bg-blue-50 text-accent flex items-center justify-center">
+                <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M7 12l3-3 3 3 4-4M8 21l4-4 4 4M3 4h18" />
+                </svg>
+              </span>
+            </div>
+            <div id="kpi-total-bytes" class="text-2xl sm:text-3xl font-semibold text-gray-900 tabular-nums">0 B</div>
+            <div class="mt-2 text-xs text-gray-500 tabular-nums">Окно: <span class="font-medium text-gray-700">24 часа</span></div>
+          </div>
+
+          <div class="card p-5">
+            <div class="flex items-center justify-between mb-3">
+              <span class="text-xs font-medium text-gray-500 uppercase tracking-wider">Приём / Передача</span>
+              <span class="w-7 h-7 rounded-lg bg-sky-50 text-sky-500 flex items-center justify-center">
+                <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M7 16V4m0 0L3 8m4-4l4 4m6 0v12m0 0l4-4m-4 4l-4-4" />
+                </svg>
+              </span>
+            </div>
+            <div id="kpi-rx-bytes" class="text-2xl sm:text-3xl font-semibold text-gray-900 tabular-nums">0 B</div>
+            <div class="mt-2 text-xs text-gray-500 tabular-nums">Отдано (UL): <strong id="kpi-tx-bytes" class="font-medium text-gray-700">0 B</strong></div>
+          </div>
+
+          <div class="card p-5">
+            <div class="flex items-center justify-between mb-3">
+              <span class="text-xs font-medium text-gray-500 uppercase tracking-wider">SNI соединений</span>
+              <span class="w-7 h-7 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center">
+                <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z" />
+                </svg>
+              </span>
+            </div>
+            <div id="kpi-conns" class="text-2xl sm:text-3xl font-semibold text-gray-900 tabular-nums">0</div>
+            <div class="mt-2 text-xs text-gray-500 tabular-nums">За последние сутки</div>
+          </div>
+
+          <div class="card p-5">
+            <div class="flex items-center justify-between mb-3">
+              <span class="text-xs font-medium text-gray-500 uppercase tracking-wider">Активные правила</span>
+              <span class="w-7 h-7 rounded-lg bg-gray-100 text-gray-600 flex items-center justify-center">
+                <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944" />
+                </svg>
+              </span>
+            </div>
+            <div id="kpi-wl-total" class="text-2xl sm:text-3xl font-semibold text-gray-900 tabular-nums">0 IP</div>
+            <div class="mt-2 text-xs text-gray-500 tabular-nums">Групп: <strong id="kpi-groups-count" class="font-medium text-gray-700">0</strong> · Доменов: <strong id="kpi-domains-count" class="font-medium text-gray-700">0</strong></div>
+          </div>
+        </div>
+
+        <!-- Donut Chart + Legend -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+          <div class="card p-5 sm:p-6 lg:col-span-5 flex flex-col justify-between">
+            <div>
+              <h2 class="text-sm font-semibold text-gray-900">Трафик по группам доменов (24ч)</h2>
+              <p class="text-xs text-gray-500 mt-0.5">Наведите на сегмент диаграммы для детализации</p>
+            </div>
+            <div class="my-6 flex items-center justify-center">
+              <div class="relative w-56 h-56">
+                <svg id="donut-svg" viewBox="0 0 220 220" class="w-full h-full -rotate-90"></svg>
+                <div class="absolute inset-0 flex flex-col items-center justify-center text-center pointer-events-none px-6">
+                  <span id="donut-center-label" class="text-[11px] font-medium text-gray-400 uppercase tracking-wider truncate max-w-full">Всего 24ч</span>
+                  <span id="donut-center-value" class="text-xl font-bold text-gray-900 tabular-nums mt-0.5">0 B</span>
+                  <span id="donut-center-sub" class="text-[11px] text-gray-500 tabular-nums mt-0.5">0 сессий</span>
+                </div>
+              </div>
+            </div>
+            <div class="pt-3 border-t border-gray-100 flex items-center justify-between text-xs text-gray-500">
+              <span>Источник данных</span>
+              <span class="font-medium text-gray-700">nginx stream (`sni-stream.log`)</span>
+            </div>
+          </div>
+
+          <div class="card p-5 sm:p-6 lg:col-span-7">
+            <h2 class="text-sm font-semibold text-gray-900 mb-4">Распределение по группам (`domains.xml`)</h2>
+            <div class="overflow-x-auto">
+              <table class="w-full text-left border-collapse">
+                <thead>
+                  <tr class="border-b border-gray-200 text-[11px] font-medium text-gray-500 uppercase tracking-wider">
+                    <th class="pb-3 pr-4">Группа</th>
+                    <th class="pb-3 px-3 text-right">Доменов</th>
+                    <th class="pb-3 px-3 text-right">Сессий</th>
+                    <th class="pb-3 px-3 text-right">Трафик</th>
+                    <th class="pb-3 pl-3 text-right">Доля</th>
+                  </tr>
+                </thead>
+                <tbody id="stats-groups-tbody" class="divide-y divide-gray-100 text-xs tabular-nums"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- 24h Hourly Trend SVG Chart + Top Domains -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+          <div class="card p-5 sm:p-6 lg:col-span-7">
+            <div class="flex items-center justify-between mb-4">
+              <div>
+                <h2 class="text-sm font-semibold text-gray-900">Почасовая активность (24ч)</h2>
+                <p class="text-xs text-gray-500 mt-0.5">Суммарный трафик через SNI-прокси по часам</p>
+              </div>
+              <span id="hourly-peak-label" class="text-xs font-medium text-accent tabular-nums">Пик: 0 B/ч</span>
+            </div>
+            <div class="w-full h-48 relative">
+              <svg id="hourly-chart" class="w-full h-full overflow-visible" viewBox="0 0 720 180" preserveAspectRatio="none">
+                <defs>
+                  <linearGradient id="hourlyGrad" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stop-color="#1A73E8" stop-opacity="0.24" />
+                    <stop offset="100%" stop-color="#1A73E8" stop-opacity="0.0" />
+                  </linearGradient>
+                </defs>
+                <g stroke="#F3F4F6" stroke-width="1">
+                  <line x1="0" y1="20" x2="720" y2="20" />
+                  <line x1="0" y1="70" x2="720" y2="70" />
+                  <line x1="0" y1="120" x2="720" y2="120" />
+                  <line x1="0" y1="165" x2="720" y2="165" stroke="#E5E7EB" />
+                </g>
+                <path id="hourly-area" fill="url(#hourlyGrad)" d="" />
+                <path id="hourly-line" fill="none" stroke="#1A73E8" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" d="" />
+              </svg>
+            </div>
+            <div id="hourly-x-labels" class="mt-2 flex items-center justify-between text-[10px] text-gray-400 tabular-nums"></div>
+          </div>
+
+          <div class="card p-5 sm:p-6 lg:col-span-5">
+            <h2 class="text-sm font-semibold text-gray-900 mb-4">Топ доменов за сутки</h2>
+            <div class="overflow-x-auto">
+              <table class="w-full text-left border-collapse">
+                <thead>
+                  <tr class="border-b border-gray-200 text-[11px] font-medium text-gray-500 uppercase tracking-wider">
+                    <th class="pb-2.5 pr-3">SNI Домен</th>
+                    <th class="pb-2.5 px-2 text-right">Сессий</th>
+                    <th class="pb-2.5 pl-2 text-right">Объём</th>
+                  </tr>
+                </thead>
+                <tbody id="stats-top-domains-tbody" class="divide-y divide-gray-100 text-xs tabular-nums"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== PAGE 2: WHITELIST ==================== -->
+      <section id="page-whitelist" class="page-section hidden space-y-6 fade-in">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h1 class="text-xl sm:text-2xl font-semibold tracking-tight text-gray-900">Whitelist</h1>
+            <p class="text-sm text-gray-500 mt-0.5">Обслуживаемые IP-адреса. Неактивные адреса автоматически удаляются после истечения TTL с момента последнего DNS-запроса.</p>
+          </div>
+          <span id="wl-ttl-pill" class="inline-flex items-center px-3 py-1.5 rounded-full bg-white border border-gray-200 text-xs font-medium text-gray-600 tabular-nums self-start sm:self-auto">
+            TTL: 1440 мин
+          </span>
+        </div>
+
+        <!-- Add IP Card -->
+        <div class="card p-5 sm:p-6">
+          <h2 class="text-sm font-semibold text-gray-900 mb-3">Добавить новый IP-адрес</h2>
+          <form id="whitelist-add-form" class="flex items-center gap-3">
+            <input
+              id="whitelist-new-ip"
+              type="text"
+              required
+              placeholder="Например: 203.0.113.50 или 203.0.113.0/24"
+              class="flex-1 max-w-md px-3.5 py-2.5 text-sm tabular-nums font-mono bg-white border border-gray-200 rounded-lg focus:outline-none focus:border-accent focus:ring-2 focus:ring-blue-500/15"
+            />
+            <button
+              type="submit"
+              title="Добавить IP в белый список"
+              aria-label="Добавить IP"
+              class="w-9 h-9 rounded-full bg-emerald-500 hover:bg-emerald-600 text-white flex items-center justify-center shadow-sm transition-all active:scale-95 shrink-0"
+            >
+              <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.6">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 5v14m-7-7h14" />
+              </svg>
+            </button>
+          </form>
+        </div>
+
+        <!-- Whitelist Table -->
+        <div class="card p-5 sm:p-6">
+          <div class="flex items-center justify-between mb-4">
+            <h2 class="text-sm font-semibold text-gray-900">Разрешённые IP-адреса</h2>
+            <button id="wl-refresh-btn" type="button" class="text-xs font-medium text-accent hover:text-accent-hover">Обновить</button>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+              <thead>
+                <tr class="border-b border-gray-200 text-[11px] font-medium text-gray-500 uppercase tracking-wider">
+                  <th class="pb-3 pr-4">IP-адрес</th>
+                  <th class="pb-3 px-3">Последнее подключение</th>
+                  <th class="pb-3 px-3">Истекает через</th>
+                  <th class="pb-3 px-3">Источник</th>
+                  <th class="pb-3 pl-3 text-right">Удалить</th>
+                </tr>
+              </thead>
+              <tbody id="whitelist-tbody" class="divide-y divide-gray-100 text-xs tabular-nums"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== PAGE 3: DOMAINS (XML GROUPS) ==================== -->
+      <section id="page-domains" class="page-section hidden space-y-6 fade-in">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h1 class="text-xl sm:text-2xl font-semibold tracking-tight text-gray-900">Domains (XML)</h1>
+            <p class="text-sm text-gray-500 mt-0.5">Управление группами доменов в <code class="font-mono text-xs bg-gray-100 px-1.5 py-0.5 rounded">domains.xml</code> с синхронизацией dnsmasq и nginx</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <button id="open-group-modal-btn" type="button" class="inline-flex items-center gap-1.5 px-3.5 py-2 bg-accent hover:bg-accent-hover text-white text-xs font-medium rounded-lg transition-colors">
+              <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
+              </svg>
+              <span>Добавить группу</span>
+            </button>
+            <label class="inline-flex items-center gap-1.5 px-3.5 py-2 bg-white border border-gray-200 hover:bg-gray-50 text-gray-700 text-xs font-medium rounded-lg transition-colors cursor-pointer">
+              <svg class="w-3.5 h-3.5 text-gray-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
+              </svg>
+              <span>Импорт XML</span>
+              <input id="import-xml-input" type="file" accept=".xml,text/xml,application/xml" class="hidden" />
+            </label>
+            <button id="export-xml-btn" type="button" class="inline-flex items-center gap-1.5 px-3.5 py-2 bg-white border border-gray-200 hover:bg-gray-50 text-gray-700 text-xs font-medium rounded-lg transition-colors">
+              <svg class="w-3.5 h-3.5 text-gray-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+              </svg>
+              <span>Экспорт XML</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+          <!-- Left: Group List -->
+          <div class="card lg:col-span-4 overflow-hidden">
+            <div class="px-4 py-3.5 border-b border-gray-100 flex items-center justify-between">
+              <h2 class="text-sm font-semibold text-gray-900">Группы доменов</h2>
+              <span id="groups-total-label" class="text-[11px] font-medium text-gray-400 tabular-nums">0 групп</span>
+            </div>
+            <div id="domains-group-list" class="divide-y divide-gray-100 max-h-[540px] overflow-y-auto"></div>
+          </div>
+
+          <!-- Right: Group Editor -->
+          <div class="card p-5 sm:p-6 lg:col-span-8">
+            <div id="group-editor-empty" class="py-12 text-center text-xs text-gray-400 hidden">
+              Выберите группу слева или создайте новую.
+            </div>
+            <form id="group-editor-form" class="space-y-4">
+              <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-gray-100">
+                <div>
+                  <h2 id="group-editor-title" class="text-sm font-semibold text-gray-900">Редактирование группы</h2>
+                  <p class="text-xs text-gray-500 mt-0.5">Один корневой домен на строку (поддомены проксируются автоматически)</p>
+                </div>
+                <button id="delete-group-btn" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium text-rose-600 hover:bg-rose-50 border border-rose-200 transition-colors self-start sm:self-auto">
+                  <span>Удалить группу</span>
+                </button>
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-4 gap-4">
+                <div class="sm:col-span-3">
+                  <label for="edit-group-name" class="block text-xs font-medium text-gray-600 mb-1.5">Название группы</label>
+                  <input id="edit-group-name" type="text" required class="w-full px-3 py-2 text-sm bg-white border border-gray-200 rounded-lg focus:outline-none focus:border-accent" />
+                </div>
+                <div>
+                  <label for="edit-group-color" class="block text-xs font-medium text-gray-600 mb-1.5">Цвет</label>
+                  <div class="flex items-center gap-2">
+                    <input id="edit-group-color" type="color" value="#1A73E8" class="w-10 h-9 p-0.5 bg-white border border-gray-200 rounded-lg cursor-pointer" />
+                    <span id="edit-group-color-hex" class="text-xs font-mono text-gray-500">#1A73E8</span>
+                  </div>
+                </div>
+              </div>
+
+              <div>
+                <div class="flex items-center justify-between mb-1.5">
+                  <label for="edit-group-domains" class="block text-xs font-medium text-gray-600">Домены группы</label>
+                  <span id="edit-group-dom-count" class="text-[11px] text-gray-400 tabular-nums">0 доменов</span>
+                </div>
+                <textarea
+                  id="edit-group-domains"
+                  rows="13"
+                  placeholder="openai.com&#10;chatgpt.com"
+                  class="w-full px-3.5 py-2.5 text-sm font-mono bg-white border border-gray-200 rounded-lg focus:outline-none focus:border-accent focus:ring-2 focus:ring-blue-500/15"
+                ></textarea>
+              </div>
+
+              <div class="flex items-center justify-end gap-2 pt-2">
+                <button type="submit" class="px-4 py-2 bg-accent hover:bg-accent-hover text-white text-xs font-medium rounded-lg shadow-sm transition-colors">
+                  Сохранить группу
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== PAGE 4: SETTINGS ==================== -->
+      <section id="page-settings" class="page-section hidden space-y-6 fade-in">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h1 class="text-xl sm:text-2xl font-semibold tracking-tight text-gray-900">Settings</h1>
+            <p class="text-sm text-gray-500 mt-0.5">Учётные данные панели, порты DNS и SNI-прокси, URL авторизации и TTL белого списка</p>
+          </div>
+        </div>
+
+        <div id="settings-form" class="space-y-6">
+          <!-- Card 1: Auth Credentials -->
+          <div class="card p-5 sm:p-6">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5">
+              <div>
+                <h2 class="text-sm font-semibold text-gray-900">Доступ к веб-панели</h2>
+                <p class="text-xs text-gray-500 mt-0.5">Изменение логина или пароля для входа в панель администрирования</p>
+              </div>
+              <button id="save-auth-settings-btn" type="button" class="px-4 py-2 bg-accent hover:bg-accent-hover text-white text-xs font-medium rounded-lg shadow-sm transition-colors self-start sm:self-auto shrink-0">
+                Сохранить
+              </button>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label for="set-admin-user" class="block text-xs font-medium text-gray-600 mb-1.5">Логин администратора</label>
+                <input id="set-admin-user" type="text" required class="w-full px-3 py-2 text-sm bg-white border border-gray-200 rounded-lg focus:outline-none focus:border-accent" />
+              </div>
+              <div>
+                <label for="set-new-password" class="block text-xs font-medium text-gray-600 mb-1.5">Новый пароль (оставьте пустым, чтобы не менять)</label>
+                <div class="flex items-center gap-2">
+                  <input id="set-new-password" type="text" placeholder="Новый пароль" class="flex-1 px-3 py-2 text-sm font-mono bg-white border border-gray-200 rounded-lg focus:outline-none focus:border-accent" />
+                  <button id="gen-pass-btn" type="button" class="px-3 py-2 bg-white border border-gray-200 hover:bg-gray-50 text-xs font-medium text-gray-700 rounded-lg transition-colors shrink-0">
+                    Сгенерировать
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Card 2: Ports & DNS -->
+          <div class="card p-5 sm:p-6">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5">
+              <div>
+                <h2 class="text-sm font-semibold text-gray-900">Порты DNS и SNI-прокси</h2>
+                <p class="text-xs text-gray-500 mt-0.5">Порты автоматически синхронизируются с конфигурацией dnsmasq, nginx stream и nftables</p>
+              </div>
+              <button id="save-ports-settings-btn" type="button" class="px-4 py-2 bg-accent hover:bg-accent-hover text-white text-xs font-medium rounded-lg shadow-sm transition-colors self-start sm:self-auto shrink-0">
+                Сохранить
+              </button>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+              <div>
+                <label for="set-vps-ipv4" class="block text-xs font-medium text-gray-600 mb-1.5">Публичный IPv4 сервера</label>
+                <input id="set-vps-ipv4" type="text" required class="w-full px-3 py-2 text-sm tabular-nums font-mono bg-white border border-gray-200 rounded-lg focus:outline-none focus:border-accent" />
+              </div>
+              <div>
+                <label for="set-dns-port" class="block text-xs font-medium text-gray-600 mb-1.5">Основной порт DNS (UDP/TCP)</label>
+                <input id="set-dns-port" type="number" min="1" max="65535" required class="w-full px-3 py-2 text-sm tabular-nums bg-white border border-gray-200 rounded-lg focus:outline-none focus:border-accent" />
+              </div>
+              <div>
+                <label for="set-alt-dns-port" class="block text-xs font-medium text-gray-600 mb-1.5">Альтернативный порт DNS</label>
+                <input id="set-alt-dns-port" type="number" min="1" max="65535" placeholder="5353 (пусто = выкл.)" class="w-full px-3 py-2 text-sm tabular-nums bg-white border border-gray-200 rounded-lg focus:outline-none focus:border-accent" />
+              </div>
+              <div>
+                <label for="set-sni-port" class="block text-xs font-medium text-gray-600 mb-1.5">Порт SNI-прокси (TCP)</label>
+                <input id="set-sni-port" type="number" min="1" max="65535" required class="w-full px-3 py-2 text-sm tabular-nums bg-white border border-gray-200 rounded-lg focus:outline-none focus:border-accent" />
+              </div>
+              <div>
+                <label for="set-up1" class="block text-xs font-medium text-gray-600 mb-1.5">Upstream DNS 1</label>
+                <input id="set-up1" type="text" required class="w-full px-3 py-2 text-sm tabular-nums font-mono bg-white border border-gray-200 rounded-lg focus:outline-none focus:border-accent" />
+              </div>
+              <div>
+                <label for="set-up2" class="block text-xs font-medium text-gray-600 mb-1.5">Upstream DNS 2</label>
+                <input id="set-up2" type="text" required class="w-full px-3 py-2 text-sm tabular-nums font-mono bg-white border border-gray-200 rounded-lg focus:outline-none focus:border-accent" />
+              </div>
+            </div>
+          </div>
+
+          <!-- Card 3: IP Auth URL & Whitelist Expiration -->
+          <div class="card p-5 sm:p-6">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5">
+              <div>
+                <h2 class="text-sm font-semibold text-gray-900">Авторизация динамических IP и TTL</h2>
+                <p class="text-xs text-gray-500 mt-0.5">IP-адреса автоматически удаляются из whitelist по истечении указанного времени после последнего DNS-запроса</p>
+              </div>
+              <button id="save-ttl-settings-btn" type="button" class="px-4 py-2 bg-accent hover:bg-accent-hover text-white text-xs font-medium rounded-lg shadow-sm transition-colors self-start sm:self-auto shrink-0">
+                Сохранить
+              </button>
+            </div>
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+              <div>
+                <label for="set-auth-url" class="block text-xs font-medium text-gray-600 mb-1.5">URL-путь для авторизации новых IP</label>
+                <div class="flex items-center gap-2">
+                  <input id="set-auth-url" type="text" required class="flex-1 px-3 py-2 text-sm font-mono bg-white border border-gray-200 rounded-lg focus:outline-none focus:border-accent" />
+                  <button id="regen-auth-url-btn" type="button" class="px-3 py-2 bg-white border border-gray-200 hover:bg-gray-50 text-xs font-medium text-gray-700 rounded-lg transition-colors shrink-0">
+                    Новый токен
+                  </button>
+                </div>
+                <div class="mt-2 flex items-center justify-between gap-2 px-3 py-2 rounded-lg bg-gray-50 border border-gray-200/80 text-[11px] text-gray-600 font-mono">
+                  <span id="auth-url-preview" class="truncate">http://203.0.113.10:8080/auth/...</span>
+                  <button id="copy-auth-url-btn" type="button" class="text-accent hover:text-accent-hover font-sans font-medium shrink-0">Копировать</button>
+                </div>
+              </div>
+
+              <div>
+                <label for="set-ttl-val" class="block text-xs font-medium text-gray-600 mb-1.5">Время жизни IP после последнего DNS-запроса</label>
+                <div class="flex items-center gap-2">
+                  <input id="set-ttl-val" type="number" min="1" required class="w-32 px-3 py-2 text-sm tabular-nums bg-white border border-gray-200 rounded-lg focus:outline-none focus:border-accent" />
+                  <select id="set-ttl-unit" class="flex-1 px-3 py-2 text-sm bg-white border border-gray-200 rounded-lg focus:outline-none focus:border-accent">
+                    <option value="1">Минут</option>
+                    <option value="60">Часов</option>
+                    <option value="1440">Дней</option>
+                  </select>
+                </div>
+                <p class="text-[11px] text-gray-400 mt-2">Фактическое значение в конфигурации: <span id="ttl-minutes-preview" class="font-medium text-gray-600 tabular-nums">1440 мин</span></p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+  <!-- ==================== MODAL: ADD DOMAIN GROUP ==================== -->
+  <div id="group-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-gray-900/40 backdrop-blur-[2px]">
+    <div class="w-full max-w-md card p-6 fade-in">
+      <div class="flex items-center justify-between mb-4">
+        <h3 class="text-base font-semibold text-gray-900">Новая группа доменов</h3>
+        <button id="close-group-modal-btn" type="button" class="p-1 text-gray-400 hover:text-gray-600 rounded-lg">
+          <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+      <form id="group-create-form" class="space-y-4">
+        <div class="grid grid-cols-4 gap-3">
+          <div class="col-span-3">
+            <label for="new-group-name" class="block text-xs font-medium text-gray-600 mb-1">Название</label>
+            <input id="new-group-name" type="text" required placeholder="Например, Streaming" class="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg focus:outline-none focus:border-accent" />
+          </div>
+          <div>
+            <label for="new-group-color" class="block text-xs font-medium text-gray-600 mb-1">Цвет</label>
+            <input id="new-group-color" type="color" value="#0EA5E9" class="w-full h-9 p-0.5 bg-white border border-gray-200 rounded-lg cursor-pointer" />
+          </div>
+        </div>
+        <div>
+          <label for="new-group-domains" class="block text-xs font-medium text-gray-600 mb-1">Домены (по одному на строку)</label>
+          <textarea id="new-group-domains" rows="6" placeholder="spotify.com&#10;scdn.co" class="w-full px-3 py-2 text-sm font-mono border border-gray-200 rounded-lg focus:outline-none focus:border-accent"></textarea>
+        </div>
+        <div class="flex items-center justify-end gap-2 pt-2">
+          <button type="button" id="cancel-group-modal-btn" class="px-4 py-2 text-xs font-medium text-gray-600 hover:bg-gray-100 rounded-lg transition-colors">Отмена</button>
+          <button type="submit" class="px-4 py-2 text-xs font-medium bg-accent hover:bg-accent-hover text-white rounded-lg transition-colors">Создать</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== APPLICATION SCRIPT ==================== -->
+  <script>
+    let currentPage = 'statistics';
+    let domainGroups = [];
+    let selectedGroupId = null;
+    let whitelistItems = [];
+    let currentSettings = null;
+    let statsTimer = null;
+    let toastTimer = null;
+
+    function escapeHtml(str) {
+      return String(str == null ? '' : str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function showToast(message, isError = false) {
+      const toast = document.getElementById('toast');
+      document.getElementById('toast-message').textContent = message;
+      document.getElementById('toast-icon-ok').classList.toggle('hidden', isError);
+      document.getElementById('toast-icon-err').classList.toggle('hidden', !isError);
+      toast.classList.remove('hidden');
+      toast.classList.add('flex');
+      if (toastTimer) clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        toast.classList.add('hidden');
+        toast.classList.remove('flex');
+      }, 3000);
+    }
+
+    async function apiFetch(url, options = {}) {
+      const opts = {
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json', ...(options.headers || {}) },
+        ...options,
+      };
+      const resp = await fetch(url, opts);
+      if (resp.status === 401 && !url.startsWith('/api/login')) {
+        showLoginView();
+        throw new Error('Требуется авторизация');
+      }
+      const text = await resp.text();
+      let data = {};
+      try { data = text ? JSON.parse(text) : {}; } catch (_) { data = { error: text }; }
+      if (!resp.ok) {
+        throw new Error(data.error || `Ошибка HTTP ${resp.status}`);
+      }
+      return data;
+    }
+
+    function formatBytes(bytes) {
+      const b = Number(bytes || 0);
+      if (b < 1024) return `${b} B`;
+      const units = ['KB', 'MB', 'GB', 'TB'];
+      let val = b / 1024;
+      let idx = 0;
+      while (val >= 1024 && idx < units.length - 1) {
+        val /= 1024;
+        idx++;
+      }
+      return `${val.toFixed(val >= 100 ? 0 : val >= 10 ? 1 : 2)} ${units[idx]}`;
+    }
+
+    function formatDateTime(isoStr) {
+      if (!isoStr) return '—';
+      const d = new Date(isoStr);
+      if (isNaN(d.getTime())) return isoStr;
+      return d.toLocaleString('ru-RU', {
+        year: 'numeric', month: '2-digit', day: '2-digit',
+        hour: '2-digit', minute: '2-digit', second: '2-digit'
+      });
+    }
+
+    function formatDuration(sec) {
+      if (sec == null || sec < 0) return 'Постоянно';
+      if (sec < 60) return `${sec} сек`;
+      const mins = Math.floor(sec / 60);
+      if (mins < 60) return `${mins} мин`;
+      const hrs = Math.floor(mins / 60);
+      const remM = mins % 60;
+      if (hrs < 24) return `${hrs}ч ${remM}м`;
+      const days = Math.floor(hrs / 24);
+      const remH = hrs % 24;
+      return `${days}д ${remH}ч`;
+    }
+
+    // ---------- Auth & Navigation ----------
+    function showLoginView() {
+      if (statsTimer) { clearInterval(statsTimer); statsTimer = null; }
+      document.getElementById('dashboard-view').classList.add('hidden');
+      document.getElementById('login-view').classList.remove('hidden');
+    }
+
+    function showDashboardView(username) {
+      document.getElementById('login-view').classList.add('hidden');
+      document.getElementById('dashboard-view').classList.remove('hidden');
+      document.getElementById('sidebar-username').textContent = username || 'admin';
+      navigateTo(currentPage);
+      if (statsTimer) clearInterval(statsTimer);
+      statsTimer = setInterval(() => {
+        if (currentPage === 'statistics') loadStatistics();
+        if (currentPage === 'whitelist') loadWhitelist();
+      }, 15000);
+    }
+
+    document.getElementById('toggle-pass-btn').addEventListener('click', () => {
+      const inp = document.getElementById('login-pass');
+      inp.type = inp.type === 'password' ? 'text' : 'password';
+    });
+
+    document.getElementById('login-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const errEl = document.getElementById('login-error');
+      errEl.classList.add('hidden');
+      const username = document.getElementById('login-user').value.trim();
+      const password = document.getElementById('login-pass').value;
+      try {
+        const res = await apiFetch('/api/login', {
+          method: 'POST',
+          body: JSON.stringify({ username, password }),
+        });
+        document.getElementById('login-pass').value = '';
+        showDashboardView(res.username);
+        showToast('Авторизация выполнена');
+      } catch (err) {
+        errEl.textContent = err.message;
+        errEl.classList.remove('hidden');
+      }
+    });
+
+    document.getElementById('logout-btn').addEventListener('click', async () => {
+      closeMobileSidebar();
+      try { await apiFetch('/api/logout', { method: 'POST', body: '{}' }); } catch (_) {}
+      showLoginView();
+      showToast('Сессия завершена');
+    });
+
+    // Mobile sidebar
+    const sidebarEl = document.getElementById('sidebar');
+    const sidebarBackdrop = document.getElementById('sidebar-backdrop');
+    function openMobileSidebar() {
+      sidebarEl.classList.remove('-translate-x-full');
+      sidebarBackdrop.classList.remove('hidden');
+    }
+    function closeMobileSidebar() {
+      sidebarEl.classList.add('-translate-x-full');
+      sidebarBackdrop.classList.add('hidden');
+    }
+    document.getElementById('mobile-menu-btn').addEventListener('click', openMobileSidebar);
+    document.getElementById('close-sidebar-btn').addEventListener('click', closeMobileSidebar);
+    sidebarBackdrop.addEventListener('click', closeMobileSidebar);
+
+    function navigateTo(page) {
+      currentPage = page;
+      document.querySelectorAll('.page-section').forEach(sec => {
+        sec.classList.toggle('hidden', sec.id !== `page-${page}`);
+      });
+      document.querySelectorAll('.nav-item').forEach(btn => {
+        const isActive = btn.dataset.nav === page;
+        const hasBadge = btn.dataset.nav === 'whitelist' || btn.dataset.nav === 'domains';
+        btn.className = `nav-item w-full flex items-center ${hasBadge ? 'justify-between' : 'gap-3'} px-3 py-2.5 rounded-lg text-sm font-medium transition-colors ${
+          isActive ? 'bg-blue-50/90 text-accent' : 'text-gray-600 hover:bg-gray-100/80 hover:text-gray-900'
+        }`;
+      });
+      closeMobileSidebar();
+
+      if (page === 'statistics') loadStatistics();
+      else if (page === 'whitelist') loadWhitelist();
+      else if (page === 'domains') loadDomains();
+      else if (page === 'settings') loadSettings();
+    }
+
+    document.querySelectorAll('.nav-item').forEach(btn => {
+      btn.addEventListener('click', () => navigateTo(btn.dataset.nav));
+    });
+
+    // ---------- Page 1: Statistics & Donut Chart ----------
+    function renderDonutChart(stats) {
+      const svg = document.getElementById('donut-svg');
+      const total = stats.total_bytes || 0;
+      const groups = (stats.groups || []).filter(g => g.bytes > 0);
+      const r = 82;
+      const cx = 110;
+      const cy = 110;
+      const circ = 2 * Math.PI * r;
+
+      const centerLabel = document.getElementById('donut-center-label');
+      const centerVal = document.getElementById('donut-center-value');
+      const centerSub = document.getElementById('donut-center-sub');
+
+      const setDefaultCenter = () => {
+        centerLabel.textContent = 'Всего 24ч';
+        centerVal.textContent = formatBytes(total);
+        centerSub.textContent = `${stats.total_connections || 0} сессий`;
+      };
+      setDefaultCenter();
+
+      if (total <= 0 || groups.length === 0) {
+        svg.innerHTML = `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="#E5E7EB" stroke-width="24"></circle>`;
+        return;
+      }
+
+      let offset = 0;
+      let html = `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="#F3F4F6" stroke-width="24"></circle>`;
+      groups.forEach((g, idx) => {
+        const frac = g.bytes / total;
+        const segLen = Math.max(2, frac * circ);
+        const gap = groups.length > 1 ? 2.5 : 0;
+        const drawLen = Math.max(1, segLen - gap);
+        html += `<circle class="donut-seg cursor-pointer transition-opacity duration-150" data-idx="${idx}"
+          cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="${escapeHtml(g.color)}" stroke-width="24"
+          stroke-dasharray="${drawLen.toFixed(2)} ${(circ - drawLen).toFixed(2)}"
+          stroke-dashoffset="${(-offset).toFixed(2)}" stroke-linecap="butt"></circle>`;
+        offset += segLen;
+      });
+      svg.innerHTML = html;
+
+      svg.querySelectorAll('.donut-seg').forEach(el => {
+        const g = groups[Number(el.dataset.idx)];
+        el.addEventListener('mouseenter', () => {
+          svg.querySelectorAll('.donut-seg').forEach(s => { if (s !== el) s.style.opacity = '0.35'; });
+          centerLabel.textContent = g.name;
+          centerVal.textContent = formatBytes(g.bytes);
+          centerSub.textContent = `${g.percent}% · ${g.connections} сесс.`;
+        });
+        el.addEventListener('mouseleave', () => {
+          svg.querySelectorAll('.donut-seg').forEach(s => { s.style.opacity = '1'; });
+          setDefaultCenter();
+        });
+      });
+    }
+
+    function renderHourlyChart(hourly) {
+      const series = (hourly || []).map(h => h.total_bytes || 0);
+      const maxVal = Math.max(1024, ...series);
+      document.getElementById('hourly-peak-label').textContent = `Пик: ${formatBytes(Math.max(0, ...series))}/ч`;
+
+      const w = 720, h = 180, padY = 12;
+      const usableH = h - padY * 2;
+      const stepX = w / Math.max(1, series.length - 1);
+      const pts = series.map((v, i) => [i * stepX, 165 - (v / maxVal) * (usableH - 15)]);
+
+      let d = `M ${pts[0][0].toFixed(1)} ${pts[0][1].toFixed(1)}`;
+      for (let i = 1; i < pts.length; i++) {
+        const p = pts[i - 1], c = pts[i];
+        const cx = ((p[0] + c[0]) / 2).toFixed(1);
+        d += ` Q ${p[0].toFixed(1)} ${p[1].toFixed(1)}, ${cx} ${((p[1] + c[1]) / 2).toFixed(1)}`;
+      }
+      const last = pts[pts.length - 1];
+      d += ` T ${last[0].toFixed(1)} ${last[1].toFixed(1)}`;
+
+      document.getElementById('hourly-line').setAttribute('d', d);
+      document.getElementById('hourly-area').setAttribute('d', `${d} L ${w} 165 L 0 165 Z`);
+
+      const labelsEl = document.getElementById('hourly-x-labels');
+      if (hourly && hourly.length >= 4) {
+        const picks = [0, 6, 12, 18, hourly.length - 1];
+        labelsEl.innerHTML = picks.map(i => `<span>${escapeHtml(hourly[i].label)}</span>`).join('');
+      }
+    }
+
+    async function loadStatistics() {
+      try {
+        const stats = await apiFetch('/api/stats');
+        const sum = stats.summary || {};
+
+        document.getElementById('kpi-total-bytes').textContent = formatBytes(stats.total_bytes);
+        document.getElementById('kpi-rx-bytes').textContent = formatBytes(stats.rx_bytes);
+        document.getElementById('kpi-tx-bytes').textContent = formatBytes(stats.tx_bytes);
+        document.getElementById('kpi-conns').textContent = (stats.total_connections || 0).toLocaleString('ru-RU');
+        document.getElementById('kpi-wl-total').textContent = `${sum.whitelist_count || 0} IP`;
+        document.getElementById('kpi-groups-count').textContent = sum.groups_count || 0;
+        document.getElementById('kpi-domains-count').textContent = sum.domains_count || 0;
+
+        document.getElementById('sidebar-ports-text').textContent = `DNS :${sum.dns_port || 53} · SNI :${sum.sni_port || 443}`;
+        document.getElementById('sidebar-wl-count').textContent = `${sum.whitelist_count || 0} IP`;
+        document.getElementById('nav-wl-badge').textContent = sum.whitelist_count || 0;
+        document.getElementById('nav-dom-badge').textContent = sum.domains_count || 0;
+        document.getElementById('sidebar-mode-badge').textContent = sum.demo_mode ? 'Демо-стенд' : 'Активен';
+
+        renderDonutChart(stats);
+        renderHourlyChart(stats.hourly || []);
+
+        const gTbody = document.getElementById('stats-groups-tbody');
+        const groups = stats.groups || [];
+        if (groups.length === 0) {
+          gTbody.innerHTML = `<tr><td colspan="5" class="py-6 text-center text-gray-400">Нет групп доменов</td></tr>`;
+        } else {
+          gTbody.innerHTML = groups.map(g => `
+            <tr class="hover:bg-gray-50/70 transition-colors">
+              <td class="py-3 pr-4 font-medium text-gray-900">
+                <span class="inline-flex items-center gap-2">
+                  <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:${escapeHtml(g.color)}"></span>
+                  <span>${escapeHtml(g.name)}</span>
+                </span>
+              </td>
+              <td class="py-3 px-3 text-right text-gray-500">${g.domain_count}</td>
+              <td class="py-3 px-3 text-right text-gray-600">${g.connections}</td>
+              <td class="py-3 px-3 text-right font-medium text-gray-900">${formatBytes(g.bytes)}</td>
+              <td class="py-3 pl-3 text-right"><span class="px-2 py-0.5 rounded-full bg-gray-100 text-gray-700 font-medium text-[11px]">${g.percent}%</span></td>
+            </tr>
+          `).join('');
+        }
+
+        const dTbody = document.getElementById('stats-top-domains-tbody');
+        const topD = stats.top_domains || [];
+        if (topD.length === 0) {
+          dTbody.innerHTML = `<tr><td colspan="3" class="py-6 text-center text-gray-400">Трафик за последние 24ч не зафиксирован</td></tr>`;
+        } else {
+          dTbody.innerHTML = topD.map(d => `
+            <tr class="hover:bg-gray-50/70 transition-colors">
+              <td class="py-2.5 pr-3">
+                <div class="font-mono font-medium text-gray-900 truncate max-w-[190px]">${escapeHtml(d.domain)}</div>
+                <div class="text-[10px] text-gray-400">${escapeHtml(d.group)}</div>
+              </td>
+              <td class="py-2.5 px-2 text-right text-gray-600">${d.connections}</td>
+              <td class="py-2.5 pl-2 text-right font-medium text-gray-900">${formatBytes(d.bytes)}</td>
+            </tr>
+          `).join('');
+        }
+      } catch (err) {
+        if (err.message !== 'Требуется авторизация') showToast(err.message, true);
+      }
+    }
+    document.getElementById('refresh-stats-btn').addEventListener('click', loadStatistics);
+
+    // ---------- Page 2: Whitelist ----------
+    async function loadWhitelist() {
+      try {
+        const res = await apiFetch('/api/whitelist');
+        whitelistItems = res.items || [];
+        document.getElementById('wl-ttl-pill').textContent = `TTL: ${res.ttl_minutes || 1440} мин`;
+        document.getElementById('nav-wl-badge').textContent = whitelistItems.length;
+        document.getElementById('sidebar-wl-count').textContent = `${whitelistItems.length} IP`;
+
+        const tbody = document.getElementById('whitelist-tbody');
+        if (whitelistItems.length === 0) {
+          tbody.innerHTML = `<tr><td colspan="5" class="py-8 text-center text-gray-400">Белый список пуст — добавьте IP-адрес выше или воспользуйтесь URL авторизации</td></tr>`;
+          return;
+        }
+        tbody.innerHTML = whitelistItems.map(item => `
+          <tr class="hover:bg-gray-50/70 transition-colors">
+            <td class="py-3.5 pr-4 font-mono font-medium text-gray-900">${escapeHtml(item.ip)}</td>
+            <td class="py-3.5 px-3 text-gray-600">${escapeHtml(formatDateTime(item.last_seen))}</td>
+            <td class="py-3.5 px-3 text-gray-700">${escapeHtml(formatDuration(item.expires_in_seconds))}</td>
+            <td class="py-3.5 px-3">
+              <span class="px-2 py-0.5 rounded-full text-[11px] font-medium ${
+                item.source === 'auth-url' ? 'bg-blue-50 text-accent' :
+                item.source === 'dns-query' ? 'bg-emerald-50 text-emerald-700' :
+                'bg-gray-100 text-gray-600'
+              }">${escapeHtml(item.source)}</span>
+            </td>
+            <td class="py-3.5 pl-3 text-right">
+              <button
+                type="button"
+                onclick="deleteWhitelistIp('${encodeURIComponent(item.ip)}')"
+                title="Удалить ${escapeHtml(item.ip)}"
+                aria-label="Удалить ${escapeHtml(item.ip)}"
+                class="inline-flex w-7 h-7 rounded-full bg-rose-500 hover:bg-rose-600 text-white items-center justify-center shadow-sm transition-all active:scale-95"
+              >
+                <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.8">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M5 12h14" />
+                </svg>
+              </button>
+            </td>
+          </tr>
+        `).join('');
+      } catch (err) {
+        if (err.message !== 'Требуется авторизация') showToast(err.message, true);
+      }
+    }
+
+    document.getElementById('whitelist-add-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const inp = document.getElementById('whitelist-new-ip');
+      const ip = inp.value.trim();
+      if (!ip) return;
+      try {
+        const res = await apiFetch('/api/whitelist', {
+          method: 'POST',
+          body: JSON.stringify({ ip }),
+        });
+        inp.value = '';
+        showToast(`IP ${res.ip} добавлен в Whitelist`);
+        loadWhitelist();
+      } catch (err) {
+        showToast(err.message, true);
+      }
+    });
+
+    window.deleteWhitelistIp = async function(encodedIp) {
+      try {
+        await apiFetch(`/api/whitelist/${encodedIp}`, { method: 'DELETE' });
+        showToast(`IP ${decodeURIComponent(encodedIp)} удалён`);
+        loadWhitelist();
+      } catch (err) {
+        showToast(err.message, true);
+      }
+    };
+    document.getElementById('wl-refresh-btn').addEventListener('click', loadWhitelist);
+
+    // ---------- Page 3: Domains (XML Groups) ----------
+    function renderDomainGroups() {
+      const listEl = document.getElementById('domains-group-list');
+      const totalDoms = domainGroups.reduce((acc, g) => acc + (g.domains || []).length, 0);
+      document.getElementById('groups-total-label').textContent = `${domainGroups.length} групп`;
+      document.getElementById('nav-dom-badge').textContent = totalDoms;
+
+      if (domainGroups.length === 0) {
+        listEl.innerHTML = `<div class="p-6 text-center text-xs text-gray-400">Группы отсутствуют</div>`;
+        document.getElementById('group-editor-form').classList.add('hidden');
+        document.getElementById('group-editor-empty').classList.remove('hidden');
+        return;
+      }
+
+      if (!selectedGroupId || !domainGroups.some(g => g.id === selectedGroupId)) {
+        selectedGroupId = domainGroups[0].id;
+      }
+
+      listEl.innerHTML = domainGroups.map(g => {
+        const active = g.id === selectedGroupId;
+        return `
+          <button
+            type="button"
+            onclick="selectDomainGroup('${escapeHtml(g.id)}')"
+            class="w-full text-left px-4 py-3.5 transition-colors flex items-center justify-between gap-2 ${
+              active ? 'bg-blue-50/70' : 'hover:bg-gray-50'
+            }"
+          >
+            <span class="flex items-center gap-2.5 min-w-0">
+              <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:${escapeHtml(g.color)}"></span>
+              <span class="text-xs font-semibold truncate ${active ? 'text-accent' : 'text-gray-800'}">${escapeHtml(g.name)}</span>
+            </span>
+            <span class="px-2 py-0.5 rounded-full bg-gray-100 text-gray-600 text-[10px] font-medium tabular-nums shrink-0">${(g.domains || []).length}</span>
+          </button>
+        `;
+      }).join('');
+
+      const cur = domainGroups.find(g => g.id === selectedGroupId);
+      if (cur) {
+        document.getElementById('group-editor-empty').classList.add('hidden');
+        document.getElementById('group-editor-form').classList.remove('hidden');
+        document.getElementById('group-editor-title').textContent = `Группа: ${cur.name}`;
+        document.getElementById('edit-group-name').value = cur.name;
+        document.getElementById('edit-group-color').value = cur.color || '#1A73E8';
+        document.getElementById('edit-group-color-hex').textContent = cur.color || '#1A73E8';
+        document.getElementById('edit-group-domains').value = (cur.domains || []).join('\n');
+        document.getElementById('edit-group-dom-count').textContent = `${(cur.domains || []).length} доменов`;
+      }
+    }
+
+    window.selectDomainGroup = function(gid) {
+      selectedGroupId = gid;
+      renderDomainGroups();
+    };
+
+    document.getElementById('edit-group-color').addEventListener('input', (e) => {
+      document.getElementById('edit-group-color-hex').textContent = e.target.value.toUpperCase();
+    });
+
+    document.getElementById('edit-group-domains').addEventListener('input', (e) => {
+      const cnt = e.target.value.split(/\r?\n/).map(s => s.trim()).filter(Boolean).length;
+      document.getElementById('edit-group-dom-count').textContent = `${cnt} доменов`;
+    });
+
+    async function loadDomains() {
+      try {
+        const res = await apiFetch('/api/domains');
+        domainGroups = res.groups || [];
+        renderDomainGroups();
+      } catch (err) {
+        if (err.message !== 'Требуется авторизация') showToast(err.message, true);
+      }
+    }
+
+    document.getElementById('group-editor-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (!selectedGroupId) return;
+      const name = document.getElementById('edit-group-name').value.trim();
+      const color = document.getElementById('edit-group-color').value;
+      const domains = document.getElementById('edit-group-domains').value;
+      try {
+        const res = await apiFetch(`/api/domains/groups/${encodeURIComponent(selectedGroupId)}`, {
+          method: 'PUT',
+          body: JSON.stringify({ name, color, domains }),
+        });
+        domainGroups = res.groups || [];
+        const updated = domainGroups.find(g => g.name === name);
+        if (updated) selectedGroupId = updated.id;
+        renderDomainGroups();
+        showToast('Группа сохранена и синхронизирована');
+      } catch (err) {
+        showToast(err.message, true);
+      }
+    });
+
+    document.getElementById('delete-group-btn').addEventListener('click', async () => {
+      if (!selectedGroupId) return;
+      const cur = domainGroups.find(g => g.id === selectedGroupId);
+      if (!cur || !confirm(`Удалить группу «${cur.name}» и все её домены?`)) return;
+      try {
+        const res = await apiFetch(`/api/domains/groups/${encodeURIComponent(selectedGroupId)}`, {
+          method: 'DELETE',
+        });
+        domainGroups = res.groups || [];
+        selectedGroupId = domainGroups.length ? domainGroups[0].id : null;
+        renderDomainGroups();
+        showToast('Группа удалена');
+      } catch (err) {
+        showToast(err.message, true);
+      }
+    });
+
+    // Add Group Modal
+    const groupModal = document.getElementById('group-modal');
+    function openGroupModal() {
+      groupModal.classList.remove('hidden');
+      groupModal.classList.add('flex');
+    }
+    function closeGroupModal() {
+      groupModal.classList.add('hidden');
+      groupModal.classList.remove('flex');
+    }
+    document.getElementById('open-group-modal-btn').addEventListener('click', openGroupModal);
+    document.getElementById('close-group-modal-btn').addEventListener('click', closeGroupModal);
+    document.getElementById('cancel-group-modal-btn').addEventListener('click', closeGroupModal);
+
+    document.getElementById('group-create-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const name = document.getElementById('new-group-name').value.trim();
+      const color = document.getElementById('new-group-color').value;
+      const domains = document.getElementById('new-group-domains').value;
+      try {
+        const res = await apiFetch('/api/domains/groups', {
+          method: 'POST',
+          body: JSON.stringify({ name, color, domains }),
+        });
+        domainGroups = res.groups || [];
+        const created = domainGroups.find(g => g.name === name);
+        if (created) selectedGroupId = created.id;
+        e.target.reset();
+        closeGroupModal();
+        renderDomainGroups();
+        showToast(`Группа «${name}» создана`);
+      } catch (err) {
+        showToast(err.message, true);
+      }
+    });
+
+    // Export / Import XML
+    document.getElementById('export-xml-btn').addEventListener('click', () => {
+      window.location.href = '/api/domains/export';
+    });
+
+    document.getElementById('import-xml-input').addEventListener('change', async (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      try {
+        const xml = await file.text();
+        const res = await apiFetch('/api/domains/import', {
+          method: 'POST',
+          body: JSON.stringify({ xml }),
+        });
+        domainGroups = res.groups || [];
+        selectedGroupId = domainGroups.length ? domainGroups[0].id : null;
+        renderDomainGroups();
+        showToast('Файл domains.xml импортирован');
+      } catch (err) {
+        showToast(err.message, true);
+      } finally {
+        e.target.value = '';
+      }
+    });
+
+    // ---------- Page 4: Settings ----------
+    function updateAuthUrlPreview() {
+      const path = document.getElementById('set-auth-url').value.trim();
+      const norm = path.startsWith('/') ? path : `/${path}`;
+      document.getElementById('auth-url-preview').textContent = `${window.location.origin}${norm}`;
+    }
+
+    function updateTtlPreview() {
+      const val = Number(document.getElementById('set-ttl-val').value || 0);
+      const mult = Number(document.getElementById('set-ttl-unit').value || 1);
+      document.getElementById('ttl-minutes-preview').textContent = `${Math.max(1, val * mult)} мин`;
+    }
+
+    function setTtlInputsFromMinutes(totalMin) {
+      const m = Math.max(1, Number(totalMin || 1440));
+      if (m % 1440 === 0) {
+        document.getElementById('set-ttl-val').value = m / 1440;
+        document.getElementById('set-ttl-unit').value = '1440';
+      } else if (m % 60 === 0) {
+        document.getElementById('set-ttl-val').value = m / 60;
+        document.getElementById('set-ttl-unit').value = '60';
+      } else {
+        document.getElementById('set-ttl-val').value = m;
+        document.getElementById('set-ttl-unit').value = '1';
+      }
+      updateTtlPreview();
+    }
+
+    async function loadSettings() {
+      try {
+        const s = await apiFetch('/api/settings');
+        currentSettings = s;
+        document.getElementById('set-admin-user').value = s.admin_user || 'admin';
+        document.getElementById('set-new-password').value = '';
+        document.getElementById('set-vps-ipv4').value = s.vps_ipv4 || '';
+        document.getElementById('set-dns-port').value = s.dns_port || 53;
+        document.getElementById('set-alt-dns-port').value = s.alt_dns_port || '';
+        document.getElementById('set-sni-port').value = s.sni_port || 443;
+        document.getElementById('set-up1').value = s.upstream_dns_1 || '1.1.1.1';
+        document.getElementById('set-up2').value = s.upstream_dns_2 || '8.8.8.8';
+        document.getElementById('set-auth-url').value = s.auth_url_path || '/auth';
+        setTtlInputsFromMinutes(s.whitelist_ttl_minutes || 1440);
+        updateAuthUrlPreview();
+      } catch (err) {
+        if (err.message !== 'Требуется авторизация') showToast(err.message, true);
+      }
+    }
+
+    document.getElementById('set-auth-url').addEventListener('input', updateAuthUrlPreview);
+    document.getElementById('set-ttl-val').addEventListener('input', updateTtlPreview);
+    document.getElementById('set-ttl-unit').addEventListener('change', updateTtlPreview);
+
+    document.getElementById('gen-pass-btn').addEventListener('click', async () => {
+      try {
+        const res = await apiFetch('/api/settings/generate-password', { method: 'POST', body: '{}' });
+        document.getElementById('set-new-password').value = res.password;
+      } catch (err) {
+        showToast(err.message, true);
+      }
+    });
+
+    document.getElementById('regen-auth-url-btn').addEventListener('click', () => {
+      const bytes = new Uint8Array(12);
+      crypto.getRandomValues(bytes);
+      const hex = Array.from(bytes, b => b.toString(16).padStart(2, '0')).join('');
+      document.getElementById('set-auth-url').value = `/auth/${hex}`;
+      updateAuthUrlPreview();
+    });
+
+    function copyTextToClipboard(text) {
+      if (navigator.clipboard && window.isSecureContext) {
+        return navigator.clipboard.writeText(text).then(() => true).catch(() => copyViaTextarea(text));
+      }
+      return Promise.resolve(copyViaTextarea(text));
+    }
+
+    function copyViaTextarea(text) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.setAttribute('readonly', '');
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      ta.style.left = '-9999px';
+      document.body.appendChild(ta);
+      ta.focus();
+      ta.select();
+      ta.setSelectionRange(0, text.length);
+      let ok = false;
+      try {
+        ok = document.execCommand('copy');
+      } catch (_) {
+        ok = false;
+      }
+      document.body.removeChild(ta);
+      return ok;
+    }
+
+    document.getElementById('copy-auth-url-btn').addEventListener('click', async () => {
+      const text = document.getElementById('auth-url-preview').textContent.trim();
+      const ok = await copyTextToClipboard(text);
+      if (ok) {
+        showToast('URL авторизации скопирован');
+      } else {
+        showToast('Не удалось скопировать URL', true);
+      }
+    });
+
+    async function savePartialSettings(payload, successMsg) {
+      try {
+        const res = await apiFetch('/api/settings', {
+          method: 'PUT',
+          body: JSON.stringify(payload),
+        });
+        currentSettings = res.settings;
+        document.getElementById('set-new-password').value = '';
+        document.getElementById('sidebar-username').textContent = res.settings.admin_user;
+        document.getElementById('sidebar-ports-text').textContent = `DNS :${res.settings.dns_port} · SNI :${res.settings.sni_port}`;
+        updateAuthUrlPreview();
+        showToast(successMsg);
+      } catch (err) {
+        showToast(err.message, true);
+      }
+    }
+
+    document.getElementById('save-auth-settings-btn').addEventListener('click', () => {
+      savePartialSettings({
+        admin_user: document.getElementById('set-admin-user').value.trim(),
+        new_password: document.getElementById('set-new-password').value,
+      }, 'Учётные данные сохранены');
+    });
+
+    document.getElementById('save-ports-settings-btn').addEventListener('click', () => {
+      savePartialSettings({
+        vps_ipv4: document.getElementById('set-vps-ipv4').value.trim(),
+        dns_port: document.getElementById('set-dns-port').value.trim(),
+        alt_dns_port: document.getElementById('set-alt-dns-port').value.trim(),
+        sni_port: document.getElementById('set-sni-port').value.trim(),
+        upstream_dns_1: document.getElementById('set-up1').value.trim(),
+        upstream_dns_2: document.getElementById('set-up2').value.trim(),
+      }, 'Порты и DNS сохранены');
+    });
+
+    document.getElementById('save-ttl-settings-btn').addEventListener('click', () => {
+      const ttlMin = Math.max(1, Number(document.getElementById('set-ttl-val').value || 1) * Number(document.getElementById('set-ttl-unit').value || 1));
+      savePartialSettings({
+        auth_url_path: document.getElementById('set-auth-url').value.trim(),
+        whitelist_ttl_minutes: ttlMin,
+      }, 'Параметры авторизации и TTL сохранены');
+    });
+
+    // ---------- Bootstrap Check ----------
+    (async function init() {
+      try {
+        const me = await apiFetch('/api/me');
+        if (me.authenticated) {
+          showDashboardView(me.username);
+        } else {
+          showLoginView();
+        }
+      } catch (_) {
+        showLoginView();
+      }
+    })();
+  </script>
+</body>
+</html>
