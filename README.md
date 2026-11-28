@@ -2,7 +2,7 @@ English | [Русский](README.ru.md)
 
 # Smart DNS Proxy
 
-A lightweight **Smart DNS + transparent L4 SNI Proxy (`DNS + SNI proxy`)** solution for **Debian / Ubuntu** VPS servers, featuring a Compal RXM-G1–inspired Web Admin Panel, XML-based domain grouping (`domains.xml`), 24-hour per-group traffic analytics, and an `nftables` IP whitelist with automatic TTL expiration and one-click dynamic IP authorization links.
+A lightweight **Smart DNS + transparent L4 SNI Proxy (`DNS + SNI proxy`)** solution for **Debian / Ubuntu** VPS servers, featuring Web Admin Panel, XML-based domain grouping (`domains.xml`), 24-hour per-group traffic analytics, and an `nftables` IP whitelist with automatic TTL expiration and one-click dynamic IP authorization links.
 
 ## Architecture
 
