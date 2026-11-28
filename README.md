@@ -81,13 +81,6 @@ Set the primary DNS server on your router (recommended) or client OS to your VPS
 ### 3. Manage Domain Groups (`domains.xml`)
 Open **Domains** in the Web Panel to add or remove hostnames inside groups. Subdomains are matched automatically (e.g., `openai.com` matches `api.openai.com`). Changes immediately regenerate `dnsmasq` and `nginx` configs and reload services.
 
-### 4. Local Demo / Frontend Preview
-You can preview the Web Panel locally on macOS/Linux without touching system firewalls:
-
-```sh
-python3 app/server.py --demo --host 127.0.0.1 --port 8088 --data-dir /tmp/smart-sni-demo
-```
-
 ## Service Management
 
 ```sh
